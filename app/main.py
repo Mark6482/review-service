@@ -1,0 +1,106 @@
+from fastapi import FastAPI, HTTPException, status, Query
+from typing import List
+
+from app.database import connect_to_mongo, close_mongo_connection
+from app.schemas import (
+    RestaurantReviewCreate, RestaurantReviewResponse, ReviewUpdate,
+    CourierReviewCreate, CourierReviewResponse
+)
+from app.crud import review_crud
+
+app = FastAPI(
+    title="Сервис Отзывов и Рейтингов",
+    description="Микросервис для управления отзывами и рейтингами ресторанов, курьеров и заказов",
+    version="1.0.0"
+)
+
+@app.on_event("startup")
+async def startup_event():
+    await connect_to_mongo()
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    await close_mongo_connection()
+
+# Restaurant Reviews Endpoints
+@app.post("/restaurants/{restaurant_id}/reviews", response_model=RestaurantReviewResponse, status_code=status.HTTP_201_CREATED)
+async def create_restaurant_review(
+    restaurant_id: int,
+    review: RestaurantReviewCreate
+):
+    """Создать отзыв о ресторане"""
+    
+    return await review_crud.create_restaurant_review(restaurant_id, review)
+
+@app.put("/restaurants/{restaurant_id}/reviews/{review_id}", response_model=RestaurantReviewResponse)
+async def update_restaurant_review(
+    restaurant_id: int,
+    review_id: str,
+    review_update: ReviewUpdate
+):
+    """Обновить отзыв о ресторане"""
+    # Проверяем существование отзыва
+    existing_review = await review_crud.get_restaurant_review(review_id)
+    if not existing_review:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    if existing_review["restaurant_id"] != restaurant_id:
+        raise HTTPException(status_code=400, detail="Review does not belong to this restaurant")
+    
+    updated_review = await review_crud.update_restaurant_review(review_id, review_update)
+    if not updated_review:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    return updated_review
+
+@app.delete("/restaurants/{restaurant_id}/reviews/{review_id}")
+async def delete_restaurant_review(
+    restaurant_id: int,
+    review_id: str
+):
+    """Удалить отзыв о ресторане"""
+    # Проверяем существование отзыва
+    existing_review = await review_crud.get_restaurant_review(review_id)
+    if not existing_review:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    if existing_review["restaurant_id"] != restaurant_id:
+        raise HTTPException(status_code=400, detail="Review does not belong to this restaurant")
+    
+    success = await review_crud.delete_restaurant_review(review_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    return {"message": "Review deleted successfully"}
+
+@app.get("/restaurants/{restaurant_id}/reviews", response_model=List[RestaurantReviewResponse])
+async def get_restaurant_reviews(
+    restaurant_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000)
+):
+    """Получить отзывы о ресторане"""
+    return await review_crud.get_restaurant_reviews(restaurant_id, skip, limit)
+
+# Courier Reviews Endpoints
+@app.post("/couriers/{courier_id}/reviews", response_model=CourierReviewResponse, status_code=status.HTTP_201_CREATED)
+async def create_courier_review(
+    courier_id: int,
+    review: CourierReviewCreate
+    ):
+    """Создать отзыв о курьере"""
+    return await review_crud.create_courier_review(courier_id, review)
+
+@app.get("/couriers/{courier_id}/reviews", response_model=List[CourierReviewResponse])
+async def get_courier_reviews(
+    courier_id: int,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000)
+):
+    """Получить отзывы о курьере"""
+    return await review_crud.get_courier_reviews(courier_id, skip, limit)
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8005)
