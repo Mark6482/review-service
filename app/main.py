@@ -106,6 +106,10 @@ async def get_courier_reviews(
     """Получить отзывы о курьере"""
     return await review_crud.get_courier_reviews(courier_id, skip, limit)
 
+@app.get("/health")
+async def health_check():
+    """Проверка здоровья сервиса"""
+    return {"status": "healthy", "service": "review-service"}
 
 if __name__ == "__main__":
     import uvicorn
