@@ -6,6 +6,7 @@ from app.schemas import (
     RestaurantReviewCreate, CourierReviewCreate, 
     ReviewUpdate, ReviewType
 )
+from app.database import get_database
 
 class ReviewCRUD:
     def __init__(self):
@@ -23,6 +24,14 @@ class ReviewCRUD:
     # Restaurant Reviews
     async def create_restaurant_review(self, restaurant_id: int, review: RestaurantReviewCreate):
         db = self._get_db()
+        # Валидация права на отзыв: пользователь должен иметь eligibility после доставки
+        eligibility = await get_database().review_eligibility.find_one({
+            "user_id": review.user_id,
+            "restaurant_id": restaurant_id,
+            "eligible": True
+        })
+        if not eligibility:
+            return None
         review_data = {
             "type": ReviewType.RESTAURANT,
             "restaurant_id": restaurant_id,

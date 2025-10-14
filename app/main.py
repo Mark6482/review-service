@@ -2,6 +2,7 @@ from fastapi import FastAPI, HTTPException, status, Query
 from typing import List
 
 from app.database import connect_to_mongo, close_mongo_connection
+from app.kafka.consumer import event_consumer
 from app.schemas import (
     RestaurantReviewCreate, RestaurantReviewResponse, ReviewUpdate,
     CourierReviewCreate, CourierReviewResponse
@@ -17,10 +18,13 @@ app = FastAPI(
 @app.on_event("startup")
 async def startup_event():
     await connect_to_mongo()
+    import asyncio
+    asyncio.create_task(event_consumer.start())
 
 @app.on_event("shutdown")
 async def shutdown_event():
     await close_mongo_connection()
+    await event_consumer.stop()
 
 # Restaurant Reviews Endpoints
 @app.post("/restaurants/{restaurant_id}/reviews", response_model=RestaurantReviewResponse, status_code=status.HTTP_201_CREATED)
@@ -29,8 +33,10 @@ async def create_restaurant_review(
     review: RestaurantReviewCreate
 ):
     """Создать отзыв о ресторане"""
-    
-    return await review_crud.create_restaurant_review(restaurant_id, review)
+    created = await review_crud.create_restaurant_review(restaurant_id, review)
+    if not created:
+        raise HTTPException(status_code=400, detail="User is not eligible to review this restaurant")
+    return created
 
 @app.put("/restaurants/{restaurant_id}/reviews/{review_id}", response_model=RestaurantReviewResponse)
 async def update_restaurant_review(
