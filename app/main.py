@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, status, Query
+from fastapi import FastAPI, HTTPException, status, Query, Header
 from typing import List
 
 from app.database import connect_to_mongo, close_mongo_connection
@@ -30,9 +30,17 @@ async def shutdown_event():
 @app.post("/restaurants/{restaurant_id}/reviews", response_model=RestaurantReviewResponse, status_code=status.HTTP_201_CREATED)
 async def create_restaurant_review(
     restaurant_id: int,
-    review: RestaurantReviewCreate
+    review: RestaurantReviewCreate,
+    x_user_id: int | None = Header(None, alias="X-User-Id")
 ):
     """Создать отзыв о ресторане"""
+    # Принудительно используем user_id из заголовка API Gateway, если он есть
+    if x_user_id is not None and review.user_id != x_user_id:
+        review = RestaurantReviewCreate(
+            rating=review.rating,
+            comment=review.comment,
+            user_id=x_user_id,
+        )
     created = await review_crud.create_restaurant_review(restaurant_id, review)
     if not created:
         raise HTTPException(status_code=400, detail="User is not eligible to review this restaurant")
@@ -92,9 +100,17 @@ async def get_restaurant_reviews(
 @app.post("/couriers/{courier_id}/reviews", response_model=CourierReviewResponse, status_code=status.HTTP_201_CREATED)
 async def create_courier_review(
     courier_id: int,
-    review: CourierReviewCreate
+    review: CourierReviewCreate,
+    x_user_id: int | None = Header(None, alias="X-User-Id")
     ):
     """Создать отзыв о курьере"""
+    if x_user_id is not None and review.user_id != x_user_id:
+        review = CourierReviewCreate(
+            rating=review.rating,
+            comment=review.comment,
+            user_id=x_user_id,
+            order_id=review.order_id,
+        )
     return await review_crud.create_courier_review(courier_id, review)
 
 @app.get("/couriers/{courier_id}/reviews", response_model=List[CourierReviewResponse])
@@ -106,6 +122,10 @@ async def get_courier_reviews(
     """Получить отзывы о курьере"""
     return await review_crud.get_courier_reviews(courier_id, skip, limit)
 
+@app.get("/health")
+async def health_check():
+    """Проверка здоровья сервиса"""
+    return {"status": "healthy", "service": "review-service"}
 
 if __name__ == "__main__":
     import uvicorn
