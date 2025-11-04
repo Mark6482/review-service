@@ -11,17 +11,18 @@ class ReviewType(str, Enum):
 class ReviewBase(BaseModel):
     rating: int = Field(..., ge=1, le=5, description="Rating from 1 to 5 stars")
     comment: Optional[str] = Field(None, max_length=1000)
-    user_id: int
 
 class RestaurantReviewCreate(ReviewBase):
-    pass
+    user_id: int
 
 class CourierReviewCreate(ReviewBase):
+    user_id: int
     order_id: int
 
 class ReviewResponse(ReviewBase):
     id: str
     type: ReviewType
+    user_id: int
     created_at: datetime
     updated_at: Optional[datetime]
 

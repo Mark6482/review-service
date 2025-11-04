@@ -9,7 +9,7 @@ from src.schemas.review import (
 
 router = APIRouter()
 
-# Restaurant Reviews Endpoints
+# Restaurant Reviews Endpoints (существующие)
 @router.post("/restaurants/{restaurant_id}/reviews", response_model=RestaurantReviewResponse, status_code=status.HTTP_201_CREATED)
 async def create_restaurant_review(
     restaurant_id: int,
@@ -76,7 +76,7 @@ async def get_restaurant_reviews(
     """Получить отзывы о ресторане"""
     return await review_service.get_restaurant_reviews(restaurant_id, skip, limit)
 
-# Courier Reviews Endpoints
+# Courier Reviews Endpoints (расширенные)
 @router.post("/couriers/{courier_id}/reviews", response_model=CourierReviewResponse, status_code=status.HTTP_201_CREATED)
 async def create_courier_review(
     courier_id: int,
@@ -92,6 +92,45 @@ async def create_courier_review(
             order_id=review.order_id,
         )
     return await review_service.create_courier_review(courier_id, review)
+
+@router.put("/couriers/{courier_id}/reviews/{review_id}", response_model=CourierReviewResponse)
+async def update_courier_review(
+    courier_id: int,
+    review_id: str,
+    review_update: ReviewUpdate
+):
+    """Обновить отзыв о курьере"""
+    existing_review = await review_service.get_courier_review(review_id)
+    if not existing_review:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    if existing_review["courier_id"] != courier_id:
+        raise HTTPException(status_code=400, detail="Review does not belong to this courier")
+    
+    updated_review = await review_service.update_courier_review(review_id, review_update)
+    if not updated_review:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    return updated_review
+
+@router.delete("/couriers/{courier_id}/reviews/{review_id}")
+async def delete_courier_review(
+    courier_id: int,
+    review_id: str
+):
+    """Удалить отзыв о курьере"""
+    existing_review = await review_service.get_courier_review(review_id)
+    if not existing_review:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    if existing_review["courier_id"] != courier_id:
+        raise HTTPException(status_code=400, detail="Review does not belong to this courier")
+    
+    success = await review_service.delete_courier_review(review_id)
+    if not success:
+        raise HTTPException(status_code=404, detail="Review not found")
+    
+    return {"message": "Review deleted successfully"}
 
 @router.get("/couriers/{courier_id}/reviews", response_model=List[CourierReviewResponse])
 async def get_courier_reviews(
