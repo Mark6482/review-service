@@ -1,14 +1,13 @@
 from bson import ObjectId
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import List, Optional
-from app.database import get_database
-from app.schemas import (
+from src.db.session import get_database
+from src.schemas.review import (
     RestaurantReviewCreate, CourierReviewCreate, 
     ReviewUpdate, ReviewType
 )
-from app.database import get_database
 
-class ReviewCRUD:
+class ReviewService:
     def __init__(self):
         pass
 
@@ -24,14 +23,15 @@ class ReviewCRUD:
     # Restaurant Reviews
     async def create_restaurant_review(self, restaurant_id: int, review: RestaurantReviewCreate):
         db = self._get_db()
-        # Валидация права на отзыв: пользователь должен иметь eligibility после доставки
-        eligibility = await get_database().review_eligibility.find_one({
+        # Валидация права на отзыв
+        eligibility = await db.review_eligibility.find_one({
             "user_id": review.user_id,
             "restaurant_id": restaurant_id,
             "eligible": True
         })
         if not eligibility:
             return None
+            
         review_data = {
             "type": ReviewType.RESTAURANT,
             "restaurant_id": restaurant_id,
@@ -43,7 +43,6 @@ class ReviewCRUD:
         }
         
         result = await db.restaurant_reviews.insert_one(review_data)
-        # Получаем созданный документ и преобразуем _id в id
         created_review = await db.restaurant_reviews.find_one({"_id": result.inserted_id})
         return self._transform_review(created_review)
 
@@ -54,7 +53,6 @@ class ReviewCRUD:
         ).sort("created_at", -1).skip(skip).limit(limit)
         
         reviews = await cursor.to_list(length=limit)
-        # Преобразуем все отзывы
         return [self._transform_review(review) for review in reviews]
 
     async def get_restaurant_review(self, review_id: str):
@@ -109,4 +107,4 @@ class ReviewCRUD:
         return [self._transform_review(review) for review in reviews]
 
 
-review_crud = ReviewCRUD()
+review_service = ReviewService()

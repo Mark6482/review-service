@@ -23,23 +23,3 @@ class CourierReview(Review):
         self.courier_id = kwargs.get('courier_id')
         self.order_id = kwargs.get('order_id')
         self.type = "courier"
-
-class OrderReview(Review):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.order_id = kwargs.get('order_id')
-        self.restaurant_rating = kwargs.get('restaurant_rating')
-        self.courier_rating = kwargs.get('courier_rating')
-        self.type = "order"
-
-    def to_dict(self):
-        return {
-            'order_id': self.order_id,
-            'rating': self.rating,
-            'restaurant_rating': self.restaurant_rating,
-            'courier_rating': self.courier_rating,
-            'comment': self.comment,
-            'user_id': self.user_id,
-            'created_at': self.created_at,
-            'updated_at': self.updated_at
-        }
